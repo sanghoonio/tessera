@@ -1,15 +1,16 @@
 import { useEffect, useRef, useMemo } from 'react';
 import * as vg from '@uwdata/vgplot';
 import { tableau20 } from '../../utils';
+import type { Coordinator, Selection } from '../../types';
 
 interface ProportionsPanelProps {
-  coordinator: any;
+  coordinator: Coordinator;
   table: string;
   isReady: boolean;
   samples: string[];
   cellTypes: string[];
   containerWidth: number;
-  $allFilter: any;
+  $allFilter: Selection;
   connectionType: string;
   connectionURL: string;
 }

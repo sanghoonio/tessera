@@ -1,19 +1,20 @@
 import { useEffect, useRef, useMemo } from 'react';
 import * as vg from '@uwdata/vgplot';
 import { tableau20 } from '../../utils';
+import type { Coordinator, Selection, UmapCategoryConfig } from '../../types';
 
 interface QCPanelProps {
-  coordinator: any;
+  coordinator: Coordinator;
   table: string;
   isReady: boolean;
   samples: string[];
   containerWidth: number;
-  $densityFilter: any;
-  $nFeatureBrush: any;
-  $nCountBrush: any;
-  $percentMTBrush: any;
-  $sampleBrush: any;
-  umapCategories: any;
+  $densityFilter: Selection;
+  $nFeatureBrush: Selection;
+  $nCountBrush: Selection;
+  $percentMTBrush: Selection;
+  $sampleBrush: Selection;
+  umapCategories: Record<string, UmapCategoryConfig>;
   connectionType: string;
   connectionURL: string;
 }

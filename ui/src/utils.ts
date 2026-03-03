@@ -1,4 +1,5 @@
 import * as vg from '@uwdata/vgplot';
+import type { UmapCategoryConfig } from './types';
 
 export const tableau20 = [
   '#1f77b4',
@@ -24,7 +25,52 @@ export const tableau20 = [
 ];
 const transparentGray = 'rgba(204, 204, 204, 0.2)';
 const transparentRed = 'rgba(255, 0, 0, 0.3)';
-const grayBlue = ['#f0f0f0', '#deebf7', '#9ecae1', '#3182bd', '#08519c'];
+export const grayBlue = ['#f0f0f0', '#deebf7', '#9ecae1', '#3182bd', '#08519c'];
+
+// 8-class reversed Spectral (ColorBrewer) — blue (low) → red (high)
+export const spectralReversed8 = [
+  '#3288bd', '#66c2a5', '#abdda4', '#e6f598',
+  '#fee08b', '#fdae61', '#f46d43', '#d53e4f',
+];
+
+function hexToRgb(hex: string): [number, number, number] {
+  const h = hex.replace('#', '');
+  return [
+    parseInt(h.substring(0, 2), 16),
+    parseInt(h.substring(2, 4), 16),
+    parseInt(h.substring(4, 6), 16),
+  ];
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+/** Interpolate a color palette to exactly n evenly-spaced stops. */
+export function interpolatePalette(colors: string[], n: number): string[] {
+  if (n <= 0) return [];
+  if (n === 1) return [colors[0]];
+  if (colors.length >= n) return colors.slice(0, n);
+
+  const result: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1);
+    const pos = t * (colors.length - 1);
+    const lo = Math.floor(pos);
+    const hi = Math.min(lo + 1, colors.length - 1);
+    const frac = pos - lo;
+    const [r1, g1, b1] = hexToRgb(colors[lo]);
+    const [r2, g2, b2] = hexToRgb(colors[hi]);
+    result.push(
+      rgbToHex(
+        Math.round(r1 + (r2 - r1) * frac),
+        Math.round(g1 + (g2 - g1) * frac),
+        Math.round(b1 + (b2 - b1) * frac),
+      ),
+    );
+  }
+  return result;
+}
 
 export const createUmapCategories = (
   gene: string,
@@ -33,7 +79,7 @@ export const createUmapCategories = (
   cellTypes: string[],
   samples: string[],
   clusterCount: number,
-) => {
+): Record<string, UmapCategoryConfig> => {
   const geneCol = 'gene_' + gene;
   const isGene2Array = Array.isArray(gene2);
   const gene2Cols = isGene2Array
@@ -238,7 +284,7 @@ export const createUmapCategories = (
     },
   };
 
-  return umapCategories;
+  return umapCategories satisfies Record<string, UmapCategoryConfig>;
 };
 
 export const bootstrapSelectStyles = {

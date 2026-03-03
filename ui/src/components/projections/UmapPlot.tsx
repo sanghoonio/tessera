@@ -2,12 +2,19 @@ import { useEffect, useRef, useMemo } from 'react';
 import Select from 'react-select';
 import { CustomSelect } from '../CustomSelect';
 import * as vg from '@uwdata/vgplot';
-import { createUmapCategories, bootstrapSelectStyles } from '../../utils';
+import {
+  createUmapCategories,
+  bootstrapSelectStyles,
+  tableau20,
+  grayBlue,
+  spectralReversed8,
+} from '../../utils';
 import toast from 'react-hot-toast';
 import { EmbeddingPlot } from './EmbeddingPlot';
+import type { Coordinator, Selection } from '../../types';
 
 interface UmapPlotProps {
-  coordinator: any;
+  coordinator: Coordinator;
   table: string;
   isReady: boolean;
   umapFill: string;
@@ -25,14 +32,22 @@ interface UmapPlotProps {
   samples: string[];
   clusterCount: number;
   containerWidth: number;
-  $allFilter: any;
-  $embeddingFilter: any;
-  $umapBrush: any;
-  $legendBrush: any;
+  $allFilter: Selection;
+  $embeddingFilter: Selection;
+  $umapBrush: Selection;
+  $legendBrush: Selection;
   handleReset: () => void;
   plotResetKey: number;
   connectionType: string;
   connectionURL: string;
+}
+
+interface EmbeddingConfig {
+  fillType: 'ordinal' | 'continuous';
+  fillExpression: string;
+  categoryDomain?: string[];
+  colorPalette: string[];
+  legendTitle: string;
 }
 
 export function UmapPlot({
@@ -84,13 +99,95 @@ export function UmapPlot({
 
   const umapCategory = umapCategories[umapFill as keyof typeof umapCategories];
 
-  // Use embedding-atlas for ordinal fills with known domains (cluster, sample)
+  // Use embedding-atlas for everything except `excluded` and `genes` categorical
   const isEmbeddingFill =
-    umapCategory.colorScale === 'ordinal' &&
-    (umapFill === 'cluster' || umapFill === 'sample');
+    umapFill !== 'excluded' &&
+    !(umapFill === 'genes' && geneComparisonMode === 'categorical');
 
-  const embeddingDomain = umapFill === 'cluster' ? cellTypes : samples;
+  // Compute embedding config for the current fill
+  const embeddingConfig = useMemo((): EmbeddingConfig | null => {
+    if (!isEmbeddingFill) return null;
 
+    const geneCol = `gene_${gene}`;
+    const gene2Cols = gene2.map((g) => `gene_${g}`);
+
+    // Gene expression (single)
+    if (umapFill === 'gene') {
+      return {
+        fillType: 'continuous',
+        fillExpression: geneCol,
+        colorPalette: grayBlue,
+        legendTitle: `${gene} Expression`,
+      };
+    }
+
+    // Gene coexpression (multi) — continuous modes only (categorical excluded above)
+    if (umapFill === 'genes') {
+      let expr: string;
+      if (gene2Cols.length > 1) {
+        if (geneComparisonMode === 'addition') {
+          expr = `(${gene2Cols.join(' + ')}) / ${gene2Cols.length}`;
+        } else {
+          // geometric
+          expr = `POWER(${gene2Cols.map((col) => `(${col} + 1)`).join(' * ')}, 1.0/${gene2Cols.length}) - 1`;
+        }
+      } else {
+        if (geneComparisonMode === 'addition') {
+          expr = `${geneCol} + ${gene2Cols[0]}`;
+        } else if (geneComparisonMode === 'logfold') {
+          expr = `LOG(${gene2Cols[0]} + 1) - LOG(${geneCol} + 1)`;
+        } else {
+          // geometric
+          expr = `SQRT(${geneCol} * ${gene2Cols[0]})`;
+        }
+      }
+
+      const legendTitle =
+        geneComparisonMode === 'addition'
+          ? 'Total Expression'
+          : geneComparisonMode === 'geometric'
+            ? 'Mean Expression'
+            : 'Log Fold Change';
+
+      return {
+        fillType: 'continuous',
+        fillExpression: expr,
+        colorPalette:
+          geneComparisonMode === 'logfold'
+            ? ['#313695', '#abd9e9', '#f0f0f0', '#fee08b', '#d73027']
+            : grayBlue,
+        legendTitle,
+      };
+    }
+
+    // Ordinal fills
+    if (umapCategory.colorScale === 'ordinal') {
+      return {
+        fillType: 'ordinal',
+        fillExpression: String(umapCategory.fillValue),
+        categoryDomain: umapCategory.colorDomain || undefined,
+        colorPalette: umapCategory.colorRange || tableau20,
+        legendTitle: umapCategory.legendTitle,
+      };
+    }
+
+    // Continuous fills (QC metrics, silhouette scores, etc.)
+    return {
+      fillType: 'continuous',
+      fillExpression: String(umapCategory.fillValue),
+      colorPalette: umapCategory.colorRange || spectralReversed8,
+      legendTitle: umapCategory.legendTitle,
+    };
+  }, [
+    isEmbeddingFill,
+    umapFill,
+    umapCategory,
+    gene,
+    gene2,
+    geneComparisonMode,
+  ]);
+
+  // vgplot fallback — only for `excluded`
   const plotUMAP = async () => {
     if (isEmbeddingFill) return;
     const umapWidth = containerWidth;
@@ -129,8 +226,8 @@ export function UmapPlot({
       }),
       umapAPI.highlight({
         by: $allFilter,
-        fill: umapFill === 'excluded' ? 'red' : '#ccc',
-        fillOpacity: umapFill === 'excluded' ? 0.3 : 0.2,
+        fill: 'red',
+        fillOpacity: 0.3,
       }),
       umapAPI.xLabel('UMAP Dimension 1'),
       umapAPI.yLabel('UMAP Dimension 2'),
@@ -153,11 +250,9 @@ export function UmapPlot({
     const umapLegend = umapAPI.colorLegend({
       for: 'umap',
       channels: ['cell_id'],
-      as: umapFill === 'excluded' ? null : $legendBrush,
+      as: null,
       columns: 1,
-      label: umapCategory.legendTitle
-        ? umapCategory.legendTitle
-        : umapCategory.title,
+      label: umapCategory.legendTitle || umapCategory.title,
     });
 
     if (umapRef.current) umapRef.current.replaceChildren(umap);
@@ -195,13 +290,16 @@ export function UmapPlot({
   return {
     umapCategories,
     render: (showUMAP: boolean) =>
-      isEmbeddingFill && showUMAP ? (
+      isEmbeddingFill && showUMAP && embeddingConfig ? (
         <EmbeddingPlot
           coordinator={coordinator}
           table={table}
           isReady={isReady}
-          categoryColumn={umapFill}
-          categoryDomain={embeddingDomain}
+          fillType={embeddingConfig.fillType}
+          fillExpression={embeddingConfig.fillExpression}
+          categoryDomain={embeddingConfig.categoryDomain}
+          colorPalette={embeddingConfig.colorPalette}
+          legendTitle={embeddingConfig.legendTitle}
           $embeddingFilter={$embeddingFilter}
           $umapBrush={$umapBrush}
           $legendBrush={$legendBrush}
@@ -213,7 +311,7 @@ export function UmapPlot({
           <div ref={umapRef}></div>
           {showUMAP && (
             <div
-              className={`border px-2 rounded shadow-sm bg-white ${umapCategory.colorScale === 'ordinal' && 'pt-1'} ${legendPosition === 'off' ? 'd-none' : 'd-inline-block'}`}
+              className={`border px-2 rounded shadow-sm bg-white pt-1 ${legendPosition === 'off' ? 'd-none' : 'd-inline-block'}`}
               ref={umapLegendRef}
               style={{
                 position: 'absolute',

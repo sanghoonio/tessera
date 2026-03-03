@@ -1,6 +1,6 @@
 ---
 date: 2026-03-03
-status: draft
+status: in-progress
 description: Master plan for Tessera refactoring — Mosaic architecture, component decomposition, embedding-atlas, typed data layer, new features
 ---
 
@@ -555,3 +555,150 @@ ui/src/
 | Current Plots.tsx | `tessera/ui/src/components/Plots.tsx` | Phase 1, 2 |
 | Current clients.ts | `tessera/ui/src/clients.ts` | Phase 1, 4 |
 | Current utils.ts | `tessera/ui/src/utils.ts` | Phase 3, 4 |
+
+---
+
+## Implementation Log
+
+### 2026-03-03 — Phase 1 + Phase 2 completed
+
+**Branch:** `embedding-atlas-refactor`
+**Commit:** `665d9a0`
+
+#### Phase 1: Mosaic Architecture Foundation
+
+- Upgraded `@uwdata/mosaic-core`, `@uwdata/mosaic-sql`, `@uwdata/vgplot` from `^0.18.0` to `^0.21.0`
+- Created `ui/src/contexts/MosaicContext.tsx`:
+  - Singleton coordinator via `useRef` (survives re-renders)
+  - Connector type driven by Zustand config store
+  - WASM mode: loads both `${table}.parquet` and `${table}_expr.parquet` via `Promise.all`
+  - WebSocket mode: marks ready immediately after connector setup
+  - Exposes `coordinator`, `isReady`, `error` via `useCoordinator()` hook
+- Wrapped app in `<MosaicProvider>` in `main.tsx` (above router)
+- Replaced 9 separate `new vg.Coordinator(baseConnector)` calls in `Plots.tsx` with the shared coordinator from context
+- Plot functions now use `vg.createAPIContext({ coordinator })` via `useMemo` for scoped API surfaces
+- Replaced all `coordinator.clear({ clients: true, cache: true })` cleanup calls with DOM-level cleanup (`ref.current.replaceChildren()`)
+- Config page (`Config.tsx`) retains its own ad-hoc coordinator for the WebSocket table-probing query (intentionally separate connection)
+- No breaking API changes encountered in Mosaic 0.18 → 0.21 upgrade
+
+#### Phase 2: Component Decomposition
+
+**Extracted hooks:**
+- `ui/src/hooks/useSelections.ts` — 8 Selection refs, 3 composite filters (`$saturationFilter`, `$densityFilter`, `$allFilter`), `handleReset()`
+- `ui/src/hooks/useDatasetMetadata.ts` — fetches cluster count, cell types, samples, gene names from coordinator on mount
+- `ui/src/hooks/useContainerWidth.ts` — ResizeObserver-based responsive width
+
+**Extracted components:**
+- `CollapsibleCard.tsx` — reusable card/collapse wrapper (replaces ~10 duplicated patterns)
+- `UmapPlot.tsx` — UMAP scatter + legend + gene selector UI + settings controls. Returns `{ umapCategories, render(), settingsUI }` pattern so the parent can place render output and settings in different DOM locations
+- `QCPanel.tsx` — 3 density plots (nFeature, nCount, percent_mt) + sample legend + brush value readouts
+- `SaturationPanel.tsx` — feature saturation curve + hexbin UMI/feature plot + sample legend
+- `ProportionsPanel.tsx` — stacked + faceted cell type proportion bar charts
+- `GeneStatsPanel.tsx` — cell type counts, sample counts, and 4 gene expression tables (rates, means, CVs, folds). Includes a generic `GeneTable` sub-component to eliminate the repeated table markup
+- `ProjectionsView.tsx` — layout orchestrator wiring all hooks and components together
+
+**Cleanup:**
+- Updated `Projections.tsx` to import `ProjectionsView` instead of `Plots`
+- Deleted `Plots.tsx` (1,404 lines)
+
+**Additional polish:**
+- Added `ldrs` package with orbit spinner for loading states (replaces bare `<p>Loading...</p>`)
+- Removed `package-lock.json` from `.gitignore` (was incorrectly ignored)
+
+#### Deviations from Plan
+
+- Plan called for `useCoordinatorSetup.ts` as a separate hook — this logic was folded directly into `MosaicContext.tsx` since the coordinator setup is tightly coupled to the provider lifecycle. No benefit to separating them.
+- Plan called for `ControlsSidebar.tsx` as a standalone component — the settings UI is instead returned from `UmapPlot` as `settingsUI` JSX, placed inside a `CollapsibleCard` by `ProjectionsView`. This avoids an extra component that would just be a pass-through for UMAP-specific state.
+- Plan called for `CountsPanel.tsx` as a separate component — counts are instead part of `GeneStatsPanel.tsx` since they share the same sidebar column and the same `$allFilter` selection dependency.
+
+#### Status
+
+| Phase | Status |
+|-------|--------|
+| Phase 1: Mosaic Architecture Foundation | Done |
+| Phase 2: Component Decomposition | Done |
+| Phase 3: Embedding Atlas Integration | Done |
+| Phase 4: Query & Data Layer Cleanup | Pending |
+| Phase 5: New Features | Pending |
+
+### 2026-03-03 — Phase 3 completed
+
+**Branch:** `embedding-atlas-refactor`
+**Commit:** `d9a2f24`
+
+#### Phase 3: Embedding Atlas Integration
+
+- Installed `embedding-atlas@^0.17.0` (latest, up from plan's `^0.15.0`)
+- Created `ui/src/utils/predicates.ts`:
+  - Ported `pointInPolygonPredicate` and `boundingRect` from bedbase-ui's `umap-utils.ts`
+  - Ray-casting algorithm expressed as DuckDB SQL via mosaic-sql builders for lasso selection
+- Created `ui/src/components/projections/EmbeddingPlot.tsx`:
+  - Wraps `EmbeddingViewMosaic` from `embedding-atlas/react`
+  - Creates DuckDB VIEW with `DENSE_RANK() OVER (ORDER BY column) - 1` for integer category mapping
+  - Self-measures container width via ResizeObserver (edge-to-edge canvas, no card-body padding)
+  - Range selection (rectangle/lasso) → builds spatial predicates → `$umapBrush.update()` (Plan Option A)
+  - Selection circles: queries coordinator for matching DataPoints after range selection, passes to `selection` prop
+  - Legend pinning: updates `$legendBrush` with string predicates (simplified from plan — no local filter needed since `$legendBrush` feeds into `$embeddingFilter`)
+  - `resetKey` prop watches for external reset signals, clears visual state (range, pins, selection circles)
+- Modified `ui/src/components/projections/UmapPlot.tsx`:
+  - Conditional rendering: `isEmbeddingFill` true for ordinal fills (cluster, sample) → renders `<EmbeddingPlot>` without card-body wrapper
+  - Continuous fills (gene expression, QC metrics) fall back to existing vgplot scatter
+  - Clears vgplot DOM elements when switching to embedding mode
+- Modified `ui/src/components/projections/CollapsibleCard.tsx`:
+  - Added `overflow-hidden` class to `.card` div so canvas clips to rounded corners
+- Modified `ui/src/hooks/useSelections.ts`:
+  - Added `$embeddingFilter`: `Selection.intersect({ include: [all filters EXCEPT $umapBrush] })`
+  - External brushes cross-filter the UMAP, but UMAP's own brush doesn't filter itself
+- Modified `ui/src/components/projections/ProjectionsView.tsx`:
+  - Added `plotResetKey` state + `handleResetAll` callback
+  - Threads `$embeddingFilter` and `plotResetKey` through to EmbeddingPlot
+
+#### Deviations from Plan
+
+- Plan suggested gene expression might use discretized bins for embedding-atlas. Decision: keep vgplot scatter for all continuous fills, embedding-atlas only for categorical (cluster, sample). This is simpler and avoids quantization artifacts.
+- Plan proposed `$embeddingFilter` as optional. It became necessary — without it, the UMAP's own brush would filter itself via `$allFilter`, hiding unselected cells entirely.
+- Plan showed separate `filter` prop + `legendFilterSource` for legend pinning. Simplified to just updating `$legendBrush` directly, which naturally feeds into `$embeddingFilter` via the `include` chain.
+
+### 2026-03-03 — Phase 4 completed
+
+**Branch:** `embedding-atlas-refactor`
+
+#### Phase 4: Query & Data Layer Cleanup
+
+- Created `ui/src/types/index.ts`:
+  - Re-exports `Coordinator`, `Selection`, `MosaicClient` from `@uwdata/mosaic-core`
+  - Defines `CellMetadata`, `SelectionCounts`, `UmapCategoryConfig` interfaces
+- Created `ui/src/clients/expressionMetricClient.ts`:
+  - `createExpressionMetricClient()` factory replaces 4 near-identical `fetchExpression*` functions
+  - Unified result type: `{ gene: string; value: number }[]` (no more metric-specific keys like `exprRate`, `exprMean`, `cv`, `foldEnrichment`)
+  - Shared helpers: `cellIdSubquery`, `cellIdWhere`, `buildQuery`, `parseResults`
+- Modified `ui/src/clients.ts`:
+  - Typed `fetchGeneCols`, `fetchColumnValues`, `fetchColumnCounts` with `Coordinator` param and return types
+  - Typed `fetchColumnCountsFilter` with `Coordinator`, `Selection`, `MosaicClient`, `SelectionCounts`
+  - Removed 4 `fetchExpression*` functions, replaced with re-export of factory
+- Modified `ui/src/utils.ts`:
+  - Added `UmapCategoryConfig` return type to `createUmapCategories` via `satisfies`
+- Modified all component interfaces (`QCPanel`, `SaturationPanel`, `ProportionsPanel`, `UmapPlot`, `EmbeddingPlot`, `GeneStatsPanel`):
+  - Replaced `coordinator: any` → `Coordinator`, `$*Brush: any` → `Selection`, `umapCategories: any` → `Record<string, UmapCategoryConfig>`
+- Modified `ui/src/components/projections/GeneStatsPanel.tsx`:
+  - Uses `createExpressionMetricClient` instead of 4 separate functions
+  - Unified `{ gene: string; value: number }[]` state for all expression tables
+  - `GeneTable` now uses `item.value` instead of dynamic `item[valueKey]`
+  - `SelectionCounts` type for count state (removed unused `totalCells` field)
+- Modified `ui/src/hooks/useDatasetMetadata.ts`:
+  - Typed coordinator param as `Coordinator`
+
+#### Deviations from Plan
+
+- Plan called for typing `bootstrapSelectStyles` in `utils.ts` — left as-is since react-select's style function params are complex 3rd-party types and `any` is appropriate at that boundary.
+- Plan called for `colorScale: 'ordinal' | 'linear'` in `UmapCategoryConfig` — widened to `string` because the `genes` entry computes colorScale via a ternary that TS cannot narrow.
+
+#### Status
+
+| Phase | Status |
+|-------|--------|
+| Phase 1: Mosaic Architecture Foundation | Done |
+| Phase 2: Component Decomposition | Done |
+| Phase 3: Embedding Atlas Integration | Done |
+| Phase 4: Query & Data Layer Cleanup | Done |
+| Phase 5: New Features | Pending |

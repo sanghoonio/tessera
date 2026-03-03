@@ -1,20 +1,15 @@
 import { useState, useEffect } from 'react';
-import {
-  fetchColumnCountsFilter,
-  fetchExpressionRates,
-  fetchExpressionMeans,
-  fetchExpressionCVs,
-  fetchExpressionFolds,
-} from '../../clients';
+import { fetchColumnCountsFilter, createExpressionMetricClient } from '../../clients';
+import type { Coordinator, Selection, SelectionCounts } from '../../types';
 import { CollapsibleCard } from './CollapsibleCard';
 
 interface GeneStatsPanelProps {
-  coordinator: any;
+  coordinator: Coordinator;
   table: string;
   genes: string[];
   cellTypes: string[];
   samples: string[];
-  $allFilter: any;
+  $allFilter: Selection;
   connectionType: string;
   connectionURL: string;
   onClickGene: (gene: string) => void;
@@ -39,27 +34,25 @@ export function GeneStatsPanel({
   const [showGeneFold, setShowGeneFold] = useState(false);
 
   const [geneExpressionRates, setGeneExpressionRates] = useState<
-    { gene: string; exprRate: number }[]
+    { gene: string; value: number }[]
   >([]);
   const [geneExpressionMeans, setGeneExpressionMeans] = useState<
-    { gene: string; exprMean: number }[]
+    { gene: string; value: number }[]
   >([]);
   const [geneExpressionCVs, setGeneExpressionCVs] = useState<
-    { gene: string; cv: number }[]
+    { gene: string; value: number }[]
   >([]);
   const [geneExpressionFolds, setGeneExpressionFolds] = useState<
-    { gene: string; foldEnrichment: number }[]
+    { gene: string; value: number }[]
   >([]);
 
-  const [selectedCellTypeCounts, setSelectedCellTypeCounts] = useState({
-    totalCells: 0,
+  const [selectedCellTypeCounts, setSelectedCellTypeCounts] = useState<SelectionCounts>({
     filteredCells: 0,
-    cellCounts: {} as Record<string, number>,
+    cellCounts: {},
   });
-  const [selectedSampleCounts, setSelectedSampleCounts] = useState({
-    totalCells: 0,
+  const [selectedSampleCounts, setSelectedSampleCounts] = useState<SelectionCounts>({
     filteredCells: 0,
-    cellCounts: {} as Record<string, number>,
+    cellCounts: {},
   });
 
   // Cell type counts
@@ -83,29 +76,29 @@ export function GeneStatsPanel({
   // Gene expression rates
   useEffect(() => {
     if (!showGeneExpr || genes.length === 0 || !coordinator) return;
-    const geneClient = fetchExpressionRates(coordinator, table, $allFilter, setGeneExpressionRates);
-    return () => { geneClient.destroy(); };
+    const client = createExpressionMetricClient(coordinator, table, $allFilter, 'rate', setGeneExpressionRates);
+    return () => { client.destroy(); };
   }, [genes, showGeneExpr, connectionType, connectionURL, table]);
 
   // Gene expression means
   useEffect(() => {
     if (!showGeneMean || genes.length === 0 || !coordinator) return;
-    const geneClient = fetchExpressionMeans(coordinator, table, $allFilter, setGeneExpressionMeans);
-    return () => { geneClient.destroy(); };
+    const client = createExpressionMetricClient(coordinator, table, $allFilter, 'mean', setGeneExpressionMeans);
+    return () => { client.destroy(); };
   }, [genes, showGeneMean, connectionType, connectionURL, table]);
 
   // Gene CVs
   useEffect(() => {
     if (!showGeneCV || genes.length === 0 || !coordinator) return;
-    const geneClient = fetchExpressionCVs(coordinator, table, $allFilter, setGeneExpressionCVs);
-    return () => { geneClient.destroy(); };
+    const client = createExpressionMetricClient(coordinator, table, $allFilter, 'cv', setGeneExpressionCVs);
+    return () => { client.destroy(); };
   }, [genes, showGeneCV, connectionType, connectionURL, table]);
 
   // Gene folds
   useEffect(() => {
     if (!showGeneFold || genes.length === 0 || !coordinator) return;
-    const geneClient = fetchExpressionFolds(coordinator, table, $allFilter, setGeneExpressionFolds);
-    return () => { geneClient.destroy(); };
+    const client = createExpressionMetricClient(coordinator, table, $allFilter, 'fold', setGeneExpressionFolds);
+    return () => { client.destroy(); };
   }, [genes, showGeneFold, connectionType, connectionURL, table]);
 
   return (
@@ -166,7 +159,6 @@ export function GeneStatsPanel({
         show={showGeneMean}
         onToggle={() => setShowGeneMean(!showGeneMean)}
         data={geneExpressionMeans}
-        valueKey='exprMean'
         valueLabel='Mean Expression'
         format={(v) => v.toFixed(2)}
         onClickGene={onClickGene}
@@ -178,7 +170,6 @@ export function GeneStatsPanel({
         show={showGeneExpr}
         onToggle={() => setShowGeneExpr(!showGeneExpr)}
         data={geneExpressionRates}
-        valueKey='exprRate'
         valueLabel='Expression Rate'
         format={(v) => `${v.toFixed(2)}%`}
         onClickGene={onClickGene}
@@ -190,7 +181,6 @@ export function GeneStatsPanel({
         show={showGeneCV}
         onToggle={() => setShowGeneCV(!showGeneCV)}
         data={geneExpressionCVs}
-        valueKey='cv'
         valueLabel='Coefficient of Variation'
         format={(v) => v.toFixed(2)}
         onClickGene={onClickGene}
@@ -202,7 +192,6 @@ export function GeneStatsPanel({
         show={showGeneFold}
         onToggle={() => setShowGeneFold(!showGeneFold)}
         data={geneExpressionFolds}
-        valueKey='foldEnrichment'
         valueLabel='Fold Enrichment'
         format={(v) => `${v.toFixed(2)}x background`}
         onClickGene={onClickGene}
@@ -217,7 +206,6 @@ function GeneTable({
   show,
   onToggle,
   data,
-  valueKey,
   valueLabel,
   format,
   onClickGene,
@@ -226,8 +214,7 @@ function GeneTable({
   id: string;
   show: boolean;
   onToggle: () => void;
-  data: any[];
-  valueKey: string;
+  data: { gene: string; value: number }[];
   valueLabel: string;
   format: (v: number) => string;
   onClickGene: (gene: string) => void;
@@ -248,7 +235,7 @@ function GeneTable({
                   onClick={() => onClickGene(item.gene)}
                 >
                   <td>{item.gene}</td>
-                  <td>{format(item[valueKey])}</td>
+                  <td>{format(item.value)}</td>
                 </tr>
               ))
             ) : (

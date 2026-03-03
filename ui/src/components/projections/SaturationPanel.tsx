@@ -1,18 +1,19 @@
 import { useEffect, useRef, useMemo } from 'react';
 import * as vg from '@uwdata/vgplot';
 import { tableau20 } from '../../utils';
+import type { Coordinator, Selection, UmapCategoryConfig } from '../../types';
 
 interface SaturationPanelProps {
-  coordinator: any;
+  coordinator: Coordinator;
   table: string;
   isReady: boolean;
   samples: string[];
   containerWidth: number;
-  $saturationFilter: any;
-  $featureCurveBrush: any;
-  $featureUMICurveBrush: any;
-  $sampleBrush: any;
-  umapCategories: any;
+  $saturationFilter: Selection;
+  $featureCurveBrush: Selection;
+  $featureUMICurveBrush: Selection;
+  $sampleBrush: Selection;
+  umapCategories: Record<string, UmapCategoryConfig>;
   connectionType: string;
   connectionURL: string;
 }

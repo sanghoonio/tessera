@@ -4,9 +4,10 @@ import {
   fetchColumnValues,
   fetchColumnCounts,
 } from '../clients';
+import type { Coordinator } from '../types';
 
 export function useDatasetMetadata(
-  coordinator: any,
+  coordinator: Coordinator,
   isReady: boolean,
   table: string,
 ) {
