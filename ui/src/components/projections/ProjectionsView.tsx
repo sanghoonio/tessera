@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import { orbit } from 'ldrs';
 import { useCoordinator } from '../../contexts/MosaicContext';
 
@@ -35,6 +35,13 @@ export function ProjectionsView() {
   const [geneComparisonMode, setGeneComparisonMode] = useState('geometric');
   const [legendPosition, setLegendPosition] = useState('topright');
 
+  // Wrap handleReset to also notify embedding-atlas of resets
+  const [plotResetKey, setPlotResetKey] = useState(0);
+  const handleResetAll = useCallback(() => {
+    selections.handleReset();
+    setPlotResetKey((k) => k + 1);
+  }, [selections.handleReset]);
+
   const handleClickGeneRow = (gene: string) => {
     setUmapFill('gene');
     metadata.setGene(gene);
@@ -60,9 +67,11 @@ export function ProjectionsView() {
     clusterCount: metadata.clusterCount,
     containerWidth,
     $allFilter: selections.$allFilter,
+    $embeddingFilter: selections.$embeddingFilter,
     $umapBrush: selections.$umapBrush,
     $legendBrush: selections.$legendBrush,
-    handleReset: selections.handleReset,
+    handleReset: handleResetAll,
+    plotResetKey,
     connectionType,
     connectionURL,
   });
@@ -190,7 +199,7 @@ export function ProjectionsView() {
           <div className='card-body'>
             <button
               className='btn btn-danger btn-sm mb-3 w-100 fw-bold'
-              onClick={selections.handleReset}
+              onClick={handleResetAll}
             >
               Reset Plots
             </button>

@@ -4,6 +4,7 @@ import { CustomSelect } from '../CustomSelect';
 import * as vg from '@uwdata/vgplot';
 import { createUmapCategories, bootstrapSelectStyles } from '../../utils';
 import toast from 'react-hot-toast';
+import { EmbeddingPlot } from './EmbeddingPlot';
 
 interface UmapPlotProps {
   coordinator: any;
@@ -25,9 +26,11 @@ interface UmapPlotProps {
   clusterCount: number;
   containerWidth: number;
   $allFilter: any;
+  $embeddingFilter: any;
   $umapBrush: any;
   $legendBrush: any;
   handleReset: () => void;
+  plotResetKey: number;
   connectionType: string;
   connectionURL: string;
 }
@@ -52,9 +55,11 @@ export function UmapPlot({
   clusterCount,
   containerWidth,
   $allFilter,
+  $embeddingFilter,
   $umapBrush,
   $legendBrush,
   handleReset,
+  plotResetKey,
   connectionType,
   connectionURL,
 }: UmapPlotProps) {
@@ -79,7 +84,15 @@ export function UmapPlot({
 
   const umapCategory = umapCategories[umapFill as keyof typeof umapCategories];
 
+  // Use embedding-atlas for ordinal fills with known domains (cluster, sample)
+  const isEmbeddingFill =
+    umapCategory.colorScale === 'ordinal' &&
+    (umapFill === 'cluster' || umapFill === 'sample');
+
+  const embeddingDomain = umapFill === 'cluster' ? cellTypes : samples;
+
   const plotUMAP = async () => {
+    if (isEmbeddingFill) return;
     const umapWidth = containerWidth;
     const umapHeight = (umapWidth * 11) / 16;
 
@@ -154,6 +167,14 @@ export function UmapPlot({
   useEffect(() => {
     if (!isReady) return;
     handleReset();
+
+    if (isEmbeddingFill) {
+      // Clear any leftover vgplot elements when switching to embedding mode
+      if (umapRef.current) umapRef.current.replaceChildren();
+      if (umapLegendRef.current) umapLegendRef.current.replaceChildren();
+      return;
+    }
+
     plotUMAP();
     return () => {
       if (umapRef.current) umapRef.current.replaceChildren();
@@ -173,8 +194,21 @@ export function UmapPlot({
 
   return {
     umapCategories,
-    render: (showUMAP: boolean) => (
-      <>
+    render: (showUMAP: boolean) =>
+      isEmbeddingFill && showUMAP ? (
+        <EmbeddingPlot
+          coordinator={coordinator}
+          table={table}
+          isReady={isReady}
+          categoryColumn={umapFill}
+          categoryDomain={embeddingDomain}
+          $embeddingFilter={$embeddingFilter}
+          $umapBrush={$umapBrush}
+          $legendBrush={$legendBrush}
+          legendPosition={legendPosition}
+          resetKey={plotResetKey}
+        />
+      ) : (
         <div className='card-body'>
           <div ref={umapRef}></div>
           {showUMAP && (
@@ -190,8 +224,7 @@ export function UmapPlot({
             ></div>
           )}
         </div>
-      </>
-    ),
+      ),
     settingsUI: (
       <>
         <p className='text-ss mb-0 fw-bold'>Fill</p>

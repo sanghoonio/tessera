@@ -18,7 +18,7 @@ export function CollapsibleCard({
   children,
 }: CollapsibleCardProps) {
   return (
-    <div className='card mb-3 shadow-sm'>
+    <div className='card mb-3 shadow-sm overflow-hidden'>
       <div className='card-header text-ss d-flex justify-content-between align-items-end position-relative'>
         <span className='fw-bold'>{title}</span>
         <a

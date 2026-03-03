@@ -53,6 +53,22 @@ export function useSelections() {
     }),
   ).current;
 
+  // Like $allFilter but without $umapBrush — used as the embedding-atlas
+  // filter so the UMAP doesn't hide its own brush-selected cells.
+  const $embeddingFilter = useRef(
+    vg.Selection.intersect({
+      include: [
+        $legendBrush,
+        $nFeatureBrush,
+        $nCountBrush,
+        $percentMTBrush,
+        $featureCurveBrush,
+        $featureUMICurveBrush,
+        $sampleBrush,
+      ],
+    }),
+  ).current;
+
   const handleReset = useCallback(() => {
     $legendBrush.reset();
     $umapBrush.reset();
@@ -76,6 +92,7 @@ export function useSelections() {
     $saturationFilter,
     $densityFilter,
     $allFilter,
+    $embeddingFilter,
     handleReset,
   };
 }
