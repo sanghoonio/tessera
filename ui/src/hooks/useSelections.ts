@@ -1,0 +1,81 @@
+import { useRef, useCallback } from 'react';
+import * as vg from '@uwdata/vgplot';
+
+export function useSelections() {
+  const $legendBrush = useRef(vg.Selection.crossfilter()).current;
+  const $umapBrush = useRef(vg.Selection.intersect()).current;
+
+  const $nFeatureBrush = useRef(vg.Selection.intersect()).current;
+  const $nCountBrush = useRef(vg.Selection.intersect()).current;
+  const $percentMTBrush = useRef(vg.Selection.intersect()).current;
+  const $sampleBrush = useRef(vg.Selection.crossfilter()).current;
+
+  const $featureCurveBrush = useRef(vg.Selection.intersect()).current;
+  const $featureUMICurveBrush = useRef(vg.Selection.intersect()).current;
+
+  const $saturationFilter = useRef(
+    vg.Selection.intersect({
+      include: [
+        $legendBrush,
+        $umapBrush,
+        $nFeatureBrush,
+        $nCountBrush,
+        $percentMTBrush,
+        $sampleBrush,
+      ],
+    }),
+  ).current;
+
+  const $densityFilter = useRef(
+    vg.Selection.intersect({
+      include: [
+        $legendBrush,
+        $umapBrush,
+        $featureCurveBrush,
+        $featureUMICurveBrush,
+        $sampleBrush,
+      ],
+    }),
+  ).current;
+
+  const $allFilter = useRef(
+    vg.Selection.intersect({
+      include: [
+        $legendBrush,
+        $umapBrush,
+        $nFeatureBrush,
+        $nCountBrush,
+        $percentMTBrush,
+        $featureCurveBrush,
+        $featureUMICurveBrush,
+        $sampleBrush,
+      ],
+    }),
+  ).current;
+
+  const handleReset = useCallback(() => {
+    $legendBrush.reset();
+    $umapBrush.reset();
+    $nFeatureBrush.reset();
+    $nCountBrush.reset();
+    $percentMTBrush.reset();
+    $sampleBrush.reset();
+    $featureCurveBrush.reset();
+    $featureUMICurveBrush.reset();
+  }, []);
+
+  return {
+    $legendBrush,
+    $umapBrush,
+    $nFeatureBrush,
+    $nCountBrush,
+    $percentMTBrush,
+    $sampleBrush,
+    $featureCurveBrush,
+    $featureUMICurveBrush,
+    $saturationFilter,
+    $densityFilter,
+    $allFilter,
+    handleReset,
+  };
+}

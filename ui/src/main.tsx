@@ -8,6 +8,7 @@ import 'bootstrap/dist/css/bootstrap.css';
 import 'bootstrap/dist/js/bootstrap.bundle.js';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 
+import { MosaicProvider } from './contexts/MosaicContext';
 import Navbar from './components/Navbar';
 import Projections from './components/pages/Projections';
 import Overview from './components/pages/Overview';
@@ -18,26 +19,28 @@ const queryClient = new QueryClient();
 
 function Main() {
   return (
-    <BrowserRouter basename='/tessera'>
-      <div className='d-flex flex-column flex-lg-row min-vh-100'>
-        <Navbar />
-        <div className='flex-1 content px-2 px-lg-0'>
-          <div className='container-fluid'>
-            <div className='row'>
-              <div className='col-12'>
-                <Routes>
-                  <Route path='/' element={<Overview />} />
-                  <Route path='/overview' element={<Overview />} />
-                  <Route path='/projections' element={<Projections />} />
-                  <Route path='/comparisons' element={<Comparisons />} />
-                  <Route path='/config' element={<Config />} />
-                </Routes>
+    <MosaicProvider>
+      <BrowserRouter basename='/tessera'>
+        <div className='d-flex flex-column flex-lg-row min-vh-100'>
+          <Navbar />
+          <div className='flex-1 content px-2 px-lg-0'>
+            <div className='container-fluid'>
+              <div className='row'>
+                <div className='col-12'>
+                  <Routes>
+                    <Route path='/' element={<Overview />} />
+                    <Route path='/overview' element={<Overview />} />
+                    <Route path='/projections' element={<Projections />} />
+                    <Route path='/comparisons' element={<Comparisons />} />
+                    <Route path='/config' element={<Config />} />
+                  </Routes>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
-    </BrowserRouter>
+      </BrowserRouter>
+    </MosaicProvider>
   );
 }
 
