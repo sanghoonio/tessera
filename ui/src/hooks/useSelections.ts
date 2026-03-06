@@ -13,6 +13,8 @@ export function useSelections() {
   const $featureCurveBrush = useRef(vg.Selection.intersect()).current;
   const $featureUMICurveBrush = useRef(vg.Selection.intersect()).current;
 
+  const $bucketSelection = useRef(vg.Selection.intersect()).current;
+
   const $saturationFilter = useRef(
     vg.Selection.intersect({
       include: [
@@ -22,6 +24,7 @@ export function useSelections() {
         $nCountBrush,
         $percentMTBrush,
         $sampleBrush,
+        $bucketSelection,
       ],
     }),
   ).current;
@@ -34,6 +37,7 @@ export function useSelections() {
         $featureCurveBrush,
         $featureUMICurveBrush,
         $sampleBrush,
+        $bucketSelection,
       ],
     }),
   ).current;
@@ -49,6 +53,7 @@ export function useSelections() {
         $featureCurveBrush,
         $featureUMICurveBrush,
         $sampleBrush,
+        $bucketSelection,
       ],
     }),
   ).current;
@@ -65,6 +70,7 @@ export function useSelections() {
         $featureCurveBrush,
         $featureUMICurveBrush,
         $sampleBrush,
+        $bucketSelection,
       ],
     }),
   ).current;
@@ -78,6 +84,7 @@ export function useSelections() {
     $sampleBrush.reset();
     $featureCurveBrush.reset();
     $featureUMICurveBrush.reset();
+    $bucketSelection.reset();
   }, []);
 
   return {
@@ -89,6 +96,7 @@ export function useSelections() {
     $sampleBrush,
     $featureCurveBrush,
     $featureUMICurveBrush,
+    $bucketSelection,
     $saturationFilter,
     $densityFilter,
     $allFilter,

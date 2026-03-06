@@ -1,5 +1,5 @@
 import { makeClient } from '@uwdata/mosaic-core';
-import { Query, count } from '@uwdata/mosaic-sql';
+import { Query, count, sql } from '@uwdata/mosaic-sql';
 import type { Coordinator, Selection, MosaicClient, SelectionCounts } from './types';
 
 export { createExpressionMetricClient } from './clients/expressionMetricClient';
@@ -47,6 +47,31 @@ export const fetchColumnCounts = async (
   );
   return (result as any).numRows;
 };
+
+export const fetchSelectedCellIds = (
+  coordinator: Coordinator,
+  table: string,
+  selection: Selection,
+): Promise<string[]> =>
+  new Promise((resolve, reject) => {
+    makeClient({
+      coordinator,
+      selection,
+      query: (predicate) =>
+        Query.from(table)
+          .select({ cell_id: sql`CAST(cell_id AS VARCHAR)` })
+          .distinct()
+          .where(predicate),
+      queryResult: (data: any) => {
+        const ids: string[] = [];
+        for (let i = 0; i < data.numRows; i++) {
+          ids.push(data.getChild('cell_id').get(i));
+        }
+        resolve(ids);
+      },
+      queryError: (error) => reject(error),
+    });
+  });
 
 export const fetchColumnCountsFilter = (
   coordinator: Coordinator,

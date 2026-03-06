@@ -13,6 +13,7 @@ import { QCPanel } from './QCPanel';
 import { SaturationPanel } from './SaturationPanel';
 import { ProportionsPanel } from './ProportionsPanel';
 import { GeneStatsPanel } from './GeneStatsPanel';
+import { BucketsPanel } from './BucketsPanel';
 
 export function ProjectionsView() {
   const { table, connectionType, connectionURL } = useConfigStore();
@@ -29,6 +30,7 @@ export function ProjectionsView() {
   const [showSaturation, setShowSaturation] = useState(false);
   const [showProportions, setShowProportions] = useState(false);
   const [showSettings, setShowSettings] = useState(true);
+  const [showBuckets, setShowBuckets] = useState(true);
 
   // UMAP-specific state
   const [umapFill, setUmapFill] = useState('cluster');
@@ -205,6 +207,22 @@ export function ProjectionsView() {
             </button>
             {umap.settingsUI}
           </div>
+        </CollapsibleCard>
+
+        {/* Saved Selections (Buckets) */}
+        <CollapsibleCard
+          title='Saved Selections'
+          id='Buckets'
+          show={showBuckets}
+          onToggle={() => setShowBuckets(!showBuckets)}
+          defaultOpen
+        >
+          <BucketsPanel
+            coordinator={coordinator}
+            table={table}
+            $allFilter={selections.$allFilter}
+            $bucketSelection={selections.$bucketSelection}
+          />
         </CollapsibleCard>
 
         {/* Gene stats & counts */}
