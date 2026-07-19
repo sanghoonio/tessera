@@ -1,0 +1,21 @@
+Package: tesseraR
+Type: Package
+Version: 0.1.0
+Title: Export Seurat Objects to Tessera Bundles
+Description: Writes a Tessera v2 dataset bundle (resident cell metadata,
+    lazy gene-major and cell-major sparse expression, a gene dimension,
+    and a manifest) from a Seurat object at any pipeline stage, for the
+    frontend-only Tessera single-cell viewer. See
+    plans/2026-07-18-tessera-frontend-schema-redesign.md.
+Depends:
+    R (>= 4.0.0)
+Imports:
+    SeuratObject,
+    Matrix,
+    arrow,
+    data.table,
+    jsonlite
+Suggests:
+    Seurat,
+    testthat (>= 3.0.0)
+Encoding: UTF-8
