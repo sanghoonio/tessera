@@ -51,9 +51,7 @@ export function MosaicProvider({ children }: { children: ReactNode }) {
     connectorRef.current = connector;
 
     if (connectionType === 'wasm') {
-      const baseURL =
-        window.location.origin +
-        location.pathname.split('/').slice(0, 2).join('/');
+      const baseURL = window.location.origin;
 
       Promise.all([
         coord.exec(vg.loadParquet(table, `${baseURL}/${table}.parquet`)),
