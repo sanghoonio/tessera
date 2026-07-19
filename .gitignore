@@ -18,3 +18,10 @@ db/*
 !db/generate_tutorial.R
 !db/generate_tutorial_qc_subset.R
 !db/load_duckdb.R
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
